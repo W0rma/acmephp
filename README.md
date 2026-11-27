@@ -116,27 +116,6 @@ usage
 $ acmephp run path-to-config.yml
 ```
 
-### Hetzner DNS solver
-
-The `hetzner` solver creates the `dns-01` challenge records in a zone hosted on
-[Hetzner DNS](https://docs.hetzner.cloud/reference/cloud#tag/zones) using an API token of the
-Hetzner Cloud project the zone belongs to. The zone is looked up automatically, a certificate
-for `sub.example.com` uses the `sub.example.com` zone if it exists or the `example.com` zone otherwise.
-
-```yaml
-defaults:
-  solver:
-    name: hetzner
-    api_token: TOKEN_OF_THE_PROJECT
-
-certificates:
-  - domain: sub.example.com
-  - domain: example.org
-    solver:
-      name: hetzner
-      api_token: TOKEN_OF_ANOTHER_PROJECT
-```
-
 ## Using docker
 
 You can also use the docker image to generate certificates.

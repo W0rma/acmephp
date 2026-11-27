@@ -25,6 +25,24 @@ use Webmozart\Assert\Assert;
 /**
  * ACME DNS solver with automate configuration of a Hetzner DNS zone (Hetzner Cloud API).
  *
+ * The API token must belong to the Hetzner Cloud project hosting the zone. The zone is looked up
+ * automatically, starting with the longest candidate: a certificate for "sub.example.com" uses the
+ * "sub.example.com" zone if it exists or the "example.com" zone otherwise.
+ *
+ * Configuration example:
+ *
+ *     defaults:
+ *       solver:
+ *         name: hetzner
+ *         api_token: TOKEN_OF_THE_PROJECT
+ *
+ *     certificates:
+ *       - domain: sub.example.com
+ *       - domain: example.org
+ *         solver:
+ *           name: hetzner
+ *           api_token: TOKEN_OF_ANOTHER_PROJECT
+ *
  * @see https://docs.hetzner.cloud/reference/cloud#tag/zone-rrset-actions
  */
 class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableServiceInterface
