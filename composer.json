@@ -43,7 +43,7 @@
         "lib-openssl": ">=0.9.8",
         "alibabacloud/cdn": "^1.7",
         "alibabacloud/wafopenapi": "^1.7",
-        "aws/aws-sdk-php": "^3.38",
+        "aws/aws-sdk-php": "^3.231",
         "consolidation/self-update": "^2.2 || ^3",
         "guzzlehttp/guzzle": "^7.2",
         "guzzlehttp/psr7": "^2.4.5",
@@ -82,5 +82,19 @@
     },
     "config": {
         "sort-packages": true
+    },
+    "scripts": {
+        "pre-autoload-dump": "Aws\\Script\\Composer\\Composer::removeUnusedServices"
+    },
+    "extra": {
+        "aws/aws-sdk-php": [
+            "ElasticLoadBalancing",
+            "ElasticLoadBalancingV2",
+            "Iam",
+            "Route53",
+            "SSO",
+            "SSOOIDC",
+            "Sts"
+        ]
     }
 }
