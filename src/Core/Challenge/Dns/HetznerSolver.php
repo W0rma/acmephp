@@ -31,51 +31,29 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
 {
     use LoggerAwareTrait;
 
-    private const API_URL = 'https://api.hetzner.cloud/v1';
+    private const string API_URL = 'https://api.hetzner.cloud/v1';
+
+    private readonly DnsDataExtractor $extractor;
+    private readonly ClientInterface $client;
+    private ?string $apiToken = null;
 
     /**
-     * @var DnsDataExtractor
+     * @var array<string, string> zone names indexed by domain
      */
-    private $extractor;
+    private array $cacheZones = [];
 
-    /**
-     * @var ClientInterface
-     */
-    private $client;
-
-    /**
-     * @var float
-     */
-    private $actionPollInterval;
-
-    /**
-     * @var int
-     */
-    private $actionTimeout;
-
-    /**
-     * @var string|null
-     */
-    private $apiToken;
-
-    /**
-     * @var array<string, string>
-     */
-    private $cacheZones = [];
-
-    public function __construct(?DnsDataExtractor $extractor = null, ?ClientInterface $client = null, float $actionPollInterval = 1.0, int $actionTimeout = 60)
-    {
-        $this->extractor = $extractor ?: new DnsDataExtractor();
-        $this->client = $client ?: new Client();
-        $this->actionPollInterval = $actionPollInterval;
-        $this->actionTimeout = $actionTimeout;
+    public function __construct(
+        ?DnsDataExtractor $extractor = null,
+        ?ClientInterface $client = null,
+        private readonly float $actionPollInterval = 1.0,
+        private readonly int $actionTimeout = 60,
+    ) {
+        $this->extractor = $extractor ?? new DnsDataExtractor();
+        $this->client = $client ?? new Client();
         $this->logger = new NullLogger();
     }
 
-    /**
-     * Configure the service with a set of configuration.
-     */
-    public function configure(array $config)
+    public function configure(array $config): void
     {
         Assert::keyExists($config, 'api_token', 'The Hetzner solver requires the "api_token" option.');
         Assert::stringNotEmpty($config['api_token'], 'The Hetzner solver option "api_token" must be a non-empty string.');
@@ -93,12 +71,12 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
         return 'dns-01' === $authorizationChallenge->getType();
     }
 
-    public function solve(AuthorizationChallenge $authorizationChallenge)
+    public function solve(AuthorizationChallenge $authorizationChallenge): void
     {
         $this->solveAll([$authorizationChallenge]);
     }
 
-    public function solveAll(array $authorizationChallenges)
+    public function solveAll(array $authorizationChallenges): void
     {
         foreach ($this->groupRecordsPerZone($authorizationChallenges) as $zone => $records) {
             foreach ($records as $rrName => $values) {
@@ -113,12 +91,12 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
         }
     }
 
-    public function cleanup(AuthorizationChallenge $authorizationChallenge)
+    public function cleanup(AuthorizationChallenge $authorizationChallenge): void
     {
         $this->cleanupAll([$authorizationChallenge]);
     }
 
-    public function cleanupAll(array $authorizationChallenges)
+    public function cleanupAll(array $authorizationChallenges): void
     {
         foreach ($this->groupRecordsPerZone($authorizationChallenges) as $zone => $records) {
             foreach ($records as $rrName => $values) {
@@ -140,7 +118,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
     /**
      * @param AuthorizationChallenge[] $authorizationChallenges
      *
-     * @return array<string, array<string, string[]>> record values indexed by zone name and record name relative to the zone
+     * @return array<string, array<string, list<string>>> record values indexed by zone name and record name relative to the zone
      */
     private function groupRecordsPerZone(array $authorizationChallenges): array
     {
@@ -149,8 +127,10 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
         $records = [];
         foreach ($authorizationChallenges as $authorizationChallenge) {
             $zone = $this->getZone($authorizationChallenge->getDomain());
-            $recordName = rtrim($this->extractor->getRecordName($authorizationChallenge), '.');
-            $rrName = substr($recordName, 0, -\strlen('.'.$zone));
+            $recordName = strtolower(rtrim($this->extractor->getRecordName($authorizationChallenge), '.'));
+            $rrName = str_ends_with($recordName, '.'.$zone)
+                ? substr($recordName, 0, -\strlen('.'.$zone))
+                : throw new ChallengeFailedException(sprintf('The record "%s" does not belong to the zone "%s".', $recordName, $zone));
             $value = $this->extractor->getRecordValue($authorizationChallenge);
 
             if (!\in_array($value, $records[$zone][$rrName] ?? [], true)) {
@@ -177,13 +157,10 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
             $candidate = implode('.', $labels);
             $response = $this->request('GET', self::API_URL.'/zones/'.rawurlencode($candidate));
 
-            if (200 === $response->getStatusCode()) {
-                $data = json_decode((string) $response->getBody(), true);
-
-                return $this->cacheZones[$domain] = $data['zone']['name'] ?? $candidate;
-            }
             if (404 !== $response->getStatusCode()) {
                 $this->assertSuccessfulResponse($response, sprintf('fetch zone "%s"', $candidate));
+
+                return $this->cacheZones[$domain] = strtolower($this->decode($response)['zone']['name'] ?? $candidate);
             }
 
             array_shift($labels);
@@ -198,14 +175,14 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
     }
 
     /**
-     * @param string[] $values
+     * @param list<string> $values
+     *
+     * @return list<array{value: string}>
      */
     private function formatRecords(array $values): array
     {
-        return array_map(function (string $value) {
-            // The API rejects TXT values not enclosed in double quotes
-            return ['value' => '"'.$value.'"'];
-        }, $values);
+        // The API rejects TXT values not enclosed in double quotes
+        return array_map(static fn (string $value): array => ['value' => '"'.$value.'"'], $values);
     }
 
     /**
@@ -213,7 +190,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
      */
     private function waitForAction(ResponseInterface $response): void
     {
-        $action = json_decode((string) $response->getBody(), true)['action'] ?? null;
+        $action = $this->decode($response)['action'] ?? null;
         if (!\is_array($action) || !isset($action['id'])) {
             return;
         }
@@ -224,11 +201,11 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
                 throw new ChallengeFailedException(sprintf('Timeout while waiting for the Hetzner action %d to finish.', $action['id']));
             }
 
-            usleep((int) ($this->actionPollInterval * 1000000));
+            usleep((int) ($this->actionPollInterval * 1_000_000));
 
             $actionResponse = $this->request('GET', self::API_URL.'/zones/actions/'.$action['id']);
             $this->assertSuccessfulResponse($actionResponse, sprintf('fetch action %d', $action['id']));
-            $action = json_decode((string) $actionResponse->getBody(), true)['action'] ?? [];
+            $action = $this->decode($actionResponse)['action'] ?? [];
         }
 
         if ('success' !== ($action['status'] ?? null)) {
@@ -241,9 +218,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
         Assert::notNull($this->apiToken, 'The Hetzner solver is not configured, the "api_token" option is missing.');
 
         $options = [
-            'headers' => [
-                'Authorization' => 'Bearer '.$this->apiToken,
-            ],
+            'headers' => ['Authorization' => 'Bearer '.$this->apiToken],
             'http_errors' => false,
         ];
         if (null !== $json) {
@@ -260,8 +235,15 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
             return;
         }
 
-        $error = json_decode((string) $response->getBody(), true)['error'] ?? [];
+        $error = $this->decode($response)['error'] ?? [];
 
         throw new ChallengeFailedException(sprintf('Unable to %s with the Hetzner API (HTTP %d, %s): %s', $operation, $statusCode, $error['code'] ?? 'unknown', $error['message'] ?? (string) $response->getBody()));
+    }
+
+    private function decode(ResponseInterface $response): array
+    {
+        $data = json_decode((string) $response->getBody(), true);
+
+        return \is_array($data) ? $data : [];
     }
 }

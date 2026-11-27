@@ -24,9 +24,9 @@ class HetznerSolverTest extends TestCase
 {
     use ProphecyTrait;
 
-    private const HEADERS = ['Authorization' => 'Bearer stub'];
+    private const array HEADERS = ['Authorization' => 'Bearer stub'];
 
-    public function testSupports()
+    public function testSupports(): void
     {
         $mockExtractor = $this->prophesize(DnsDataExtractor::class);
         $mockClient = $this->prophesize(ClientInterface::class);
@@ -41,7 +41,7 @@ class HetznerSolverTest extends TestCase
         $this->assertFalse($solver->supports($stubChallenge->reveal()));
     }
 
-    public function testSolveUsesParentZone()
+    public function testSolveUsesParentZone(): void
     {
         $stubChallenge = $this->createChallenge('kalender.unterwurmbach.de', 'record_value');
         $mockClient = $this->prophesize(ClientInterface::class);
@@ -63,7 +63,7 @@ class HetznerSolverTest extends TestCase
         $solver->solve($stubChallenge);
     }
 
-    public function testSolveAllGroupsRecordsAndUsesApex()
+    public function testSolveAllGroupsRecordsAndUsesApex(): void
     {
         $challenge = $this->createChallenge('example.com', 'value1');
         $wildcardChallenge = $this->createChallenge('example.com', 'value2');
@@ -83,7 +83,7 @@ class HetznerSolverTest extends TestCase
         $solver->solveAll([$challenge, $wildcardChallenge]);
     }
 
-    public function testSolveWaitsForRunningAction()
+    public function testSolveWaitsForRunningAction(): void
     {
         $stubChallenge = $this->createChallenge('example.com', 'record_value');
         $mockClient = $this->prophesize(ClientInterface::class);
@@ -96,12 +96,12 @@ class HetznerSolverTest extends TestCase
             ->willReturn($this->action('running'), $this->action('success'))
             ->shouldBeCalledTimes(2);
 
-        $solver = new HetznerSolver($this->createExtractor([$stubChallenge]), $mockClient->reveal(), 0);
+        $solver = new HetznerSolver($this->createExtractor([$stubChallenge]), $mockClient->reveal(), actionPollInterval: 0);
         $solver->configure(['api_token' => 'stub']);
         $solver->solve($stubChallenge);
     }
 
-    public function testSolveFailsOnFailedAction()
+    public function testSolveFailsOnFailedAction(): void
     {
         $stubChallenge = $this->createChallenge('example.com', 'record_value');
         $mockClient = $this->prophesize(ClientInterface::class);
@@ -119,7 +119,7 @@ class HetznerSolverTest extends TestCase
         $solver->solve($stubChallenge);
     }
 
-    public function testSolveFailsWhenZoneNotFound()
+    public function testSolveFailsWhenZoneNotFound(): void
     {
         $stubChallenge = $this->createChallenge('sub.example.com', 'record_value');
         $mockClient = $this->prophesize(ClientInterface::class);
@@ -139,7 +139,7 @@ class HetznerSolverTest extends TestCase
         $solver->solve($stubChallenge);
     }
 
-    public function testSolveFailsOnUnauthorizedToken()
+    public function testSolveFailsOnUnauthorizedToken(): void
     {
         $stubChallenge = $this->createChallenge('sub.example.com', 'record_value');
         $mockClient = $this->prophesize(ClientInterface::class);
@@ -157,7 +157,7 @@ class HetznerSolverTest extends TestCase
         $solver->solve($stubChallenge);
     }
 
-    public function testCleanup()
+    public function testCleanup(): void
     {
         $stubChallenge = $this->createChallenge('kalender.unterwurmbach.de', 'record_value');
         $mockClient = $this->prophesize(ClientInterface::class);
@@ -177,7 +177,7 @@ class HetznerSolverTest extends TestCase
         $solver->cleanup($stubChallenge);
     }
 
-    public function testCleanupIgnoresMissingRecords()
+    public function testCleanupIgnoresMissingRecords(): void
     {
         $stubChallenge = $this->createChallenge('example.com', 'record_value');
         $mockClient = $this->prophesize(ClientInterface::class);
