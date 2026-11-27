@@ -203,6 +203,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
     private function formatRecords(array $values): array
     {
         return array_map(function (string $value) {
+            // The API rejects TXT values not enclosed in double quotes
             return ['value' => '"'.$value.'"'];
         }, $values);
     }
