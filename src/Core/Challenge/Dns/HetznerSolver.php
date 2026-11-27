@@ -13,7 +13,7 @@ namespace AcmePhp\Core\Challenge\Dns;
 
 use AcmePhp\Core\Challenge\ConfigurableServiceInterface;
 use AcmePhp\Core\Challenge\MultipleChallengesSolverInterface;
-use AcmePhp\Core\Exception\Protocol\ChallengeFailedException;
+use AcmePhp\Core\Exception\AcmeCoreClientException;
 use AcmePhp\Core\Protocol\AuthorizationChallenge;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
@@ -148,7 +148,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
             $recordName = strtolower(rtrim($this->extractor->getRecordName($authorizationChallenge), '.'));
             $rrName = str_ends_with($recordName, '.'.$zone)
                 ? substr($recordName, 0, -\strlen('.'.$zone))
-                : throw new ChallengeFailedException(sprintf('The record "%s" does not belong to the zone "%s".', $recordName, $zone));
+                : throw new AcmeCoreClientException(sprintf('The record "%s" does not belong to the zone "%s".', $recordName, $zone));
             $value = $this->extractor->getRecordValue($authorizationChallenge);
 
             if (!\in_array($value, $records[$zone][$rrName] ?? [], true)) {
@@ -184,7 +184,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
             array_shift($labels);
         }
 
-        throw new ChallengeFailedException(sprintf('Unable to find a Hetzner zone for the domain "%s". Check that the zone exists in the project of the configured API token.', $domain));
+        throw new AcmeCoreClientException(sprintf('Unable to find a Hetzner zone for the domain "%s". Check that the zone exists in the project of the configured API token.', $domain));
     }
 
     private function getRRSetActionUrl(string $zone, string $rrName, string $action): string
@@ -216,7 +216,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
         $deadline = microtime(true) + $this->actionTimeout;
         while ('running' === ($action['status'] ?? null)) {
             if (microtime(true) >= $deadline) {
-                throw new ChallengeFailedException(sprintf('Timeout while waiting for the Hetzner action %d to finish.', $action['id']));
+                throw new AcmeCoreClientException(sprintf('Timeout while waiting for the Hetzner action %d to finish.', $action['id']));
             }
 
             usleep((int) ($this->actionPollInterval * 1_000_000));
@@ -227,7 +227,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
         }
 
         if ('success' !== ($action['status'] ?? null)) {
-            throw new ChallengeFailedException(sprintf('The Hetzner action %d failed: %s', $action['id'] ?? 0, $action['error']['message'] ?? 'unknown error'));
+            throw new AcmeCoreClientException(sprintf('The Hetzner action %d failed: %s', $action['id'] ?? 0, $action['error']['message'] ?? 'unknown error'));
         }
     }
 
@@ -255,7 +255,7 @@ class HetznerSolver implements MultipleChallengesSolverInterface, ConfigurableSe
 
         $error = $this->decode($response)['error'] ?? [];
 
-        throw new ChallengeFailedException(sprintf('Unable to %s with the Hetzner API (HTTP %d, %s): %s', $operation, $statusCode, $error['code'] ?? 'unknown', $error['message'] ?? (string) $response->getBody()));
+        throw new AcmeCoreClientException(sprintf('Unable to %s with the Hetzner API (HTTP %d, %s): %s', $operation, $statusCode, $error['code'] ?? 'unknown', $error['message'] ?? (string) $response->getBody()));
     }
 
     private function decode(ResponseInterface $response): array

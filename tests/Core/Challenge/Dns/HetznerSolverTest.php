@@ -13,7 +13,7 @@ namespace Tests\AcmePhp\Core\Challenge\Dns;
 
 use AcmePhp\Core\Challenge\Dns\DnsDataExtractor;
 use AcmePhp\Core\Challenge\Dns\HetznerSolver;
-use AcmePhp\Core\Exception\Protocol\ChallengeFailedException;
+use AcmePhp\Core\Exception\AcmeCoreClientException;
 use AcmePhp\Core\Protocol\AuthorizationChallenge;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Psr7\Response;
@@ -114,7 +114,7 @@ class HetznerSolverTest extends TestCase
         $solver = new HetznerSolver($this->createExtractor([$stubChallenge]), $mockClient->reveal());
         $solver->configure(['api_token' => 'stub']);
 
-        $this->expectException(ChallengeFailedException::class);
+        $this->expectException(AcmeCoreClientException::class);
         $this->expectExceptionMessage('The Hetzner action 42 failed: action failed');
         $solver->solve($stubChallenge);
     }
@@ -134,7 +134,7 @@ class HetznerSolverTest extends TestCase
         $solver = new HetznerSolver($this->createExtractor([$stubChallenge]), $mockClient->reveal());
         $solver->configure(['api_token' => 'stub']);
 
-        $this->expectException(ChallengeFailedException::class);
+        $this->expectException(AcmeCoreClientException::class);
         $this->expectExceptionMessage('Unable to find a Hetzner zone for the domain "sub.example.com"');
         $solver->solve($stubChallenge);
     }
@@ -152,7 +152,7 @@ class HetznerSolverTest extends TestCase
         $solver = new HetznerSolver($this->createExtractor([$stubChallenge]), $mockClient->reveal());
         $solver->configure(['api_token' => 'stub']);
 
-        $this->expectException(ChallengeFailedException::class);
+        $this->expectException(AcmeCoreClientException::class);
         $this->expectExceptionMessage('HTTP 401, unauthorized');
         $solver->solve($stubChallenge);
     }
